@@ -1,0 +1,32 @@
+# Copyright 2026 Columnar Technologies Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+[project]
+name = "clickhouse-benchmarks"
+version = "0.1.0"
+description = "ClickHouse client ingestion and query benchmarks"
+readme = "README.md"
+requires-python = ">=3.13,<3.15"
+dependencies = [
+    "pytest==9.1.1",
+    "pyarrow==24.0.0",
+]
+
+# Runner dependencies are installed in the Linux benchmark container.
+[dependency-groups]
+clickhouse = [
+    "adbc-driver-manager==1.12.0",
+    "arrow-odbc==10.6.0",
+    "clickhouse-connect==1.10.0",
+    "numpy==2.5.3",
+    "pyodbc==5.3.0",
+    "turbodbc==5.3.0",
+]
+
+[tool.uv]
+# turbodbc links against PyArrow's shared libraries; build and runtime must match.
+build-constraint-dependencies = [
+    "pyarrow==24.0.0",
+    "numpy==2.5.3",
+    "pybind11==3.1.0",
+]
