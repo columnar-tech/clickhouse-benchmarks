@@ -29,22 +29,26 @@ import common_helpers
 def ingest_arrow_file(client, file_path, table_name):
     client.command(f"TRUNCATE TABLE `{table_name}`")
 
-    start_time = time.monotonic()
     with open(file_path, "rb") as file:
-        table = ipc.open_stream(file).read_all()
-    client.insert_arrow(table_name, table)
+        reader = ipc.open_stream(file)
 
-    return time.monotonic() - start_time, table.num_rows
+        start_time = time.monotonic()
+        table = reader.read_all()
+        client.insert_arrow(table_name, table)
+        ingest_time = time.monotonic() - start_time
+
+    return ingest_time, table.num_rows
 
 
 def query_all_rows(client, table_name):
-    start_time = time.monotonic()
     row_count = 0
+    start_time = time.monotonic()
     with client.query_arrow_stream(f"SELECT * FROM `{table_name}`") as stream:
         for batch in stream:
             row_count += batch.num_rows
+        query_time = time.monotonic() - start_time
 
-    return time.monotonic() - start_time, row_count
+    return query_time, row_count
 
 
 def main():

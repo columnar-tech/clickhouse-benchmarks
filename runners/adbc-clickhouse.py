@@ -15,7 +15,6 @@
 import json
 import os
 import sys
-import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -43,26 +42,6 @@ def ingest_arrow_file(conn, file_path, table_name):
             rows_ingested = cursor.fetchone()[0]
 
     return ingest_time, rows_ingested
-
-
-def populate_missing_driver_info(conn, driver_info):
-    if driver_info["driver_name"] == "unknown":
-        driver_info["driver_name"] = "ADBC Driver for ClickHouse"
-    if driver_info["db_name"] == "unknown":
-        driver_info["db_name"] = "ClickHouse"
-
-    if driver_info["driver_version"] == "unknown":
-        manifest_path = Path.home() / ".config/adbc/drivers/clickhouse.toml"
-        if manifest_path.exists():
-            with open(manifest_path, "rb") as manifest:
-                driver_info["driver_version"] = tomllib.load(manifest).get(
-                    "version", "unknown"
-                )
-
-    if driver_info["db_engine_version"] == "unknown":
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT version()")
-            driver_info["db_engine_version"] = cursor.fetchone()[0]
 
 
 def main():
@@ -101,7 +80,6 @@ def main():
         autocommit=True,
     ) as conn:
         driver_info = helpers.get_driver_info(conn)
-        populate_missing_driver_info(conn, driver_info)
         results_json = {
             "benchmark_run": {
                 "language": "python",
