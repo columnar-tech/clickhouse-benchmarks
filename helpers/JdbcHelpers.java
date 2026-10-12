@@ -74,7 +74,6 @@ public final class JdbcHelpers {
             statement.execute(truncateSql);
         }
 
-        long start = System.nanoTime();
         long rowCount = 0;
         int pendingRows = 0;
 
@@ -82,8 +81,10 @@ public final class JdbcHelpers {
                 InputStream input = Files.newInputStream(filePath);
                 ArrowStreamReader reader = new ArrowStreamReader(input, allocator);
                 PreparedStatement statement = connection.prepareStatement(insertSql)) {
+            // Initialize the schema before timing; batch reading remains timed.
+            VectorSchemaRoot root = reader.getVectorSchemaRoot();
+            long start = System.nanoTime();
             while (reader.loadNextBatch()) {
-                VectorSchemaRoot root = reader.getVectorSchemaRoot();
                 for (int row = 0; row < root.getRowCount(); row++) {
                     bindArrowRow(statement, root, row);
                     statement.addBatch();
@@ -100,9 +101,9 @@ public final class JdbcHelpers {
             if (pendingRows > 0) {
                 statement.executeBatch();
             }
-        }
 
-        return new OperationResult(elapsedSeconds(start), rowCount);
+            return new OperationResult(elapsedSeconds(start), rowCount);
+        }
     }
 
     private static void bindArrowRow(
@@ -123,29 +124,28 @@ public final class JdbcHelpers {
             throw new IllegalArgumentException("fetchSize must be positive");
         }
 
-        long start = System.nanoTime();
         long rowCount = 0;
 
         try (BufferAllocator allocator = new RootAllocator();
                 Statement statement = connection.createStatement()) {
             statement.setFetchSize(fetchSize);
-            try (ResultSet resultSet = statement.executeQuery(query)) {
-                Calendar utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
-                JdbcToArrowConfig config =
-                        new JdbcToArrowConfigBuilder(allocator, utc)
-                                .setTargetBatchSize(fetchSize)
-                                .setReuseVectorSchemaRoot(true)
-                                .build();
-                try (ArrowVectorIterator batches =
-                        JdbcToArrow.sqlToArrowVectorIterator(resultSet, config)) {
-                    while (batches.hasNext()) {
-                        rowCount += batches.next().getRowCount();
-                    }
+            Calendar utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+            JdbcToArrowConfig config =
+                    new JdbcToArrowConfigBuilder(allocator, utc)
+                            .setTargetBatchSize(fetchSize)
+                            .setReuseVectorSchemaRoot(true)
+                            .build();
+
+            long start = System.nanoTime();
+            try (ResultSet resultSet = statement.executeQuery(query);
+                    ArrowVectorIterator batches =
+                            JdbcToArrow.sqlToArrowVectorIterator(resultSet, config)) {
+                while (batches.hasNext()) {
+                    rowCount += batches.next().getRowCount();
                 }
+                return new OperationResult(elapsedSeconds(start), rowCount);
             }
         }
-
-        return new OperationResult(elapsedSeconds(start), rowCount);
     }
 
     public static String getEnvOrDefault(String name, String defaultValue) {

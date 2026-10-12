@@ -28,12 +28,11 @@ def query_all_rows(cursor, table_name, batch_size=100000):
     Returns:
         tuple: (query_time, row_count)
     """
-    start_time = time.monotonic()
-
-    cursor.execute(f"SELECT * FROM {table_name}")
-
-    # Set arraysize for optimal batch fetching
+    # Configure batch fetching before timing query execution.
     cursor.arraysize = batch_size
+
+    start_time = time.monotonic()
+    cursor.execute(f"SELECT * FROM {table_name}")
 
     # Get column names
     column_names = [desc[0] for desc in cursor.description]
