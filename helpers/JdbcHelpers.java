@@ -29,15 +29,14 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.TimeZone;
 import org.apache.arrow.adapter.jdbc.ArrowVectorIterator;
+import org.apache.arrow.adapter.jdbc.JdbcParameterBinder;
 import org.apache.arrow.adapter.jdbc.JdbcToArrow;
 import org.apache.arrow.adapter.jdbc.JdbcToArrowConfig;
 import org.apache.arrow.adapter.jdbc.JdbcToArrowConfigBuilder;
 import org.apache.arrow.memory.BufferAllocator;
 import org.apache.arrow.memory.RootAllocator;
-import org.apache.arrow.vector.FieldVector;
 import org.apache.arrow.vector.VectorSchemaRoot;
 import org.apache.arrow.vector.ipc.ArrowStreamReader;
-import org.apache.arrow.vector.util.Text;
 
 public final class JdbcHelpers {
     private JdbcHelpers() {}
@@ -84,9 +83,11 @@ public final class JdbcHelpers {
             // Initialize the schema before timing; batch reading remains timed.
             VectorSchemaRoot root = reader.getVectorSchemaRoot();
             long start = System.nanoTime();
+            JdbcParameterBinder binder =
+                    JdbcParameterBinder.builder(statement, root).bindAll().build();
             while (reader.loadNextBatch()) {
-                for (int row = 0; row < root.getRowCount(); row++) {
-                    bindArrowRow(statement, root, row);
+                binder.reset();
+                while (binder.next()) {
                     statement.addBatch();
                     pendingRows++;
                     rowCount++;
@@ -103,18 +104,6 @@ public final class JdbcHelpers {
             }
 
             return new OperationResult(elapsedSeconds(start), rowCount);
-        }
-    }
-
-    private static void bindArrowRow(
-            PreparedStatement statement, VectorSchemaRoot root, int rowIndex) throws SQLException {
-        for (int column = 0; column < root.getFieldVectors().size(); column++) {
-            FieldVector vector = root.getVector(column);
-            Object value = vector.isNull(rowIndex) ? null : vector.getObject(rowIndex);
-            if (value instanceof Text text) {
-                value = text.toString();
-            }
-            statement.setObject(column + 1, value);
         }
     }
 
