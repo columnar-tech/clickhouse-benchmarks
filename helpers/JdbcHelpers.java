@@ -82,9 +82,9 @@ public final class JdbcHelpers {
                 PreparedStatement statement = connection.prepareStatement(insertSql)) {
             // Initialize the schema before timing; batch reading remains timed.
             VectorSchemaRoot root = reader.getVectorSchemaRoot();
+            long start = System.nanoTime();
             JdbcParameterBinder binder =
                     JdbcParameterBinder.builder(statement, root).bindAll().build();
-            long start = System.nanoTime();
             while (reader.loadNextBatch()) {
                 binder.reset();
                 while (binder.next()) {
