@@ -157,10 +157,45 @@ def test_clickhouse_jdbc(clickhouse_services, compose_command, record_result):
                 "mkdir -p /tmp/clickhouse-jdbc-classes && "
                 "javac -cp '/opt/clickhouse-jdbc/*' "
                 "-d /tmp/clickhouse-jdbc-classes "
+                "/benchmarking/helpers/BenchmarkHelpers.java "
                 "/benchmarking/helpers/JdbcHelpers.java runners/ClickHouseJdbc.java && "
                 "java --add-opens=java.base/java.nio=ALL-UNNAMED "
                 "-cp '/tmp/clickhouse-jdbc-classes:"
                 "/opt/clickhouse-jdbc/*' ClickHouseJdbc"
+            ),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=BENCHMARK_DIR,
+    )
+    record_result(result.stdout)
+
+
+@pytest.mark.slow
+@pytest.mark.local
+@pytest.mark.clickhouse
+@pytest.mark.adbc
+def test_clickhouse_adbc_java(clickhouse_services, compose_command, record_result):
+    result = subprocess.run(
+        [
+            *compose_command,
+            "exec",
+            "-T",
+            "clickhouse-runner",
+            "bash",
+            "-c",
+            (
+                "mkdir -p /tmp/clickhouse-adbc-classes && "
+                "javac -cp '/opt/clickhouse-jdbc/*' "
+                "-d /tmp/clickhouse-adbc-classes "
+                "/benchmarking/helpers/BenchmarkHelpers.java "
+                "/benchmarking/helpers/AdbcHelpers.java runners/ClickHouseAdbc.java && "
+                "java --add-opens=java.base/java.nio=ALL-UNNAMED "
+                "-Darrow.adbc.driver.jni.library.path="
+                "/opt/clickhouse-jdbc "
+                "-cp '/tmp/clickhouse-adbc-classes:"
+                "/opt/clickhouse-jdbc/*' ClickHouseAdbc"
             ),
         ],
         capture_output=True,
