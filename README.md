@@ -3,7 +3,8 @@
 Client ingestion and query benchmarks for ClickHouse, extracted from Columnar's
 benchmarking suite for independent review.
 
-The suite covers the ClickHouse ADBC driver, `clickhouse-connect`, and the
+The suite covers the ClickHouse ADBC driver from Python and Java (through JNI),
+`clickhouse-connect`, and the
 official ClickHouse ODBC driver through pyodbc, turbodbc, and arrow-odbc, plus
 the official ClickHouse JDBC driver. It uses the TPC-H `lineitem` dataset.
 
@@ -44,7 +45,8 @@ pytest -s -m "not odbc" --scale 1 --iterations 3 --mode all
 
 Select an individual client with `-k`, for example `-k turbodbc`, or select a
 driver family with `-m adbc`, `-m odbc`, or `-m jdbc`. Combined ingestion and query
-mode (`all`) is the default.
+mode (`all`) is the default. Use `-k clickhouse_adbc_java` for Java ADBC only;
+`-m adbc` selects both Python and Java ADBC.
 `--driver-path /path/to/libadbc_driver_clickhouse.so` uses a locally built Linux
 amd64 ADBC shared library instead of the registry driver.
 
@@ -67,7 +69,7 @@ the driver failures that led to this restriction.
 - `helpers/`: the Python and Java operations used by those runners.
 - `tpch-data/generate_data.py`: data generation and conversion.
 - `db-setup/`: table setup and cleanup SQL.
-- `Dockerfile`, `compose.yaml`, `jdbc-arrow-pom.xml`: the runtime and JDBC dependencies.
+- `Dockerfile`, `compose.yaml`, `jdbc-arrow-pom.xml`: the runtime and Java dependencies.
 - `test_clickhouse.py`, `conftest.py`: selection, setup, execution, and stdout output.
 
 Python dependencies are pinned in `pyproject.toml` and `uv.lock`. The Compose

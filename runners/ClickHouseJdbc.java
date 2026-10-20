@@ -12,9 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import helpers.BenchmarkHelpers;
+import helpers.BenchmarkHelpers.DriverInfo;
+import helpers.BenchmarkHelpers.OperationResult;
 import helpers.JdbcHelpers;
-import helpers.JdbcHelpers.DriverInfo;
-import helpers.JdbcHelpers.OperationResult;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,9 +39,9 @@ public final class ClickHouseJdbc {
 
     public static void main(String[] args) throws Exception {
         int iterations =
-                Integer.parseInt(JdbcHelpers.getEnvOrDefault("BENCHMARK_ITERATIONS", "1"));
-        String benchmarkMode = JdbcHelpers.getEnvOrDefault("BENCHMARK_MODE", "all").toLowerCase();
-        String scaleFactor = JdbcHelpers.requireEnv("BENCHMARK_SCALE_FACTOR");
+                Integer.parseInt(BenchmarkHelpers.getEnvOrDefault("BENCHMARK_ITERATIONS", "1"));
+        String benchmarkMode = BenchmarkHelpers.getEnvOrDefault("BENCHMARK_MODE", "all").toLowerCase();
+        String scaleFactor = BenchmarkHelpers.requireEnv("BENCHMARK_SCALE_FACTOR");
         Path filePath =
                 Path.of(
                         "/benchmarking/tpch-data/arrow",
@@ -52,15 +53,15 @@ public final class ClickHouseJdbc {
 
         Properties properties = new Properties();
         properties.setProperty(
-                "user", JdbcHelpers.getEnvOrDefault("CLICKHOUSE_USERNAME", "default"));
+                "user", BenchmarkHelpers.getEnvOrDefault("CLICKHOUSE_USERNAME", "default"));
         properties.setProperty(
-                "password", JdbcHelpers.getEnvOrDefault("CLICKHOUSE_PASSWORD", ""));
+                "password", BenchmarkHelpers.getEnvOrDefault("CLICKHOUSE_PASSWORD", ""));
 
         // This driver currently requires LZ4 for native compressed HTTP responses.
         properties.setProperty("clickhouse_setting_network_compression_method", "LZ4");
 
         String jdbcUrl =
-                JdbcHelpers.getEnvOrDefault(
+                BenchmarkHelpers.getEnvOrDefault(
                         "CLICKHOUSE_JDBC_URL", "jdbc:ch:http://clickhouse:8123/default");
         List<Map<String, Object>> measurements = new ArrayList<>();
 
@@ -96,7 +97,7 @@ public final class ClickHouseJdbc {
             Map<String, Object> output = new LinkedHashMap<>();
             output.put("benchmark_run", benchmarkRun);
             output.put("measurements", measurements);
-            System.out.println(JdbcHelpers.toJson(output));
+            System.out.println(BenchmarkHelpers.toJson(output));
         }
     }
 
@@ -122,7 +123,7 @@ public final class ClickHouseJdbc {
         result.put("db_engine_version", driverInfo.databaseVersion());
         result.put("dataset_name", "tpch_sf" + scaleFactor);
         result.put("dataset_format", "arrow");
-        result.put("run_type", JdbcHelpers.getEnvOrDefault("BENCHMARK_RUN_TYPE", "local"));
+        result.put("run_type", BenchmarkHelpers.getEnvOrDefault("BENCHMARK_RUN_TYPE", "local"));
         Map<String, Object> runMetadata = new LinkedHashMap<>();
         runMetadata.put("git_sha", System.getenv("BENCHMARK_GIT_SHA"));
         result.put("run_metadata", runMetadata);
