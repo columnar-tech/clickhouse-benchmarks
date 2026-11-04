@@ -17,9 +17,9 @@ package helpers;
 import helpers.BenchmarkHelpers.DriverInfo;
 import helpers.BenchmarkHelpers.OperationResult;
 
-import java.io.InputStream;
-import java.nio.file.Files;
+import java.nio.channels.FileChannel;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.HashMap;
 import java.util.Map;
 import org.apache.arrow.adbc.core.AdbcConnection;
@@ -75,7 +75,7 @@ public final class AdbcHelpers {
     public static OperationResult ingestArrowFile(
             AdbcConnection connection, BufferAllocator allocator, Path filePath, String tableName)
             throws Exception {
-        try (InputStream input = Files.newInputStream(filePath);
+        try (FileChannel input = FileChannel.open(filePath, StandardOpenOption.READ);
                 ArrowStreamReader reader = new ArrowStreamReader(input, allocator);
                 AdbcStatement statement = connection.createStatement()) {
             // Initialize the schema without reading any record batches, as in Python ADBC.
