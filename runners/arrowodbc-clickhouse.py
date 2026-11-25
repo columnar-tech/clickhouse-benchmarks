@@ -50,14 +50,7 @@ def seed_table(file_path, table_name):
 def main():
     iterations = int(os.getenv("BENCHMARK_ITERATIONS", "1"))
     benchmark_mode = os.getenv("BENCHMARK_MODE", "all").lower()
-    # arrow-odbc reports every input row as inserted, but ClickHouse receives
-    # only one row per Arrow chunk, making its ingest result invalid.
-    if benchmark_mode in ("all", "ingest"):
-        raise NotImplementedError(
-            "The ClickHouse ODBC driver does not support parameter-array ingest; "
-            "run this benchmark with --mode query"
-        )
-    if benchmark_mode != "query":
+    if benchmark_mode not in ("all", "ingest", "query"):
         raise ValueError(f"Unsupported benchmark mode: {benchmark_mode}")
 
     connection_string = os.getenv("CLICKHOUSE_ODBC_CONNECTION_STRING")
@@ -80,7 +73,6 @@ def main():
     if not file_path.exists():
         raise FileNotFoundError(f"Arrow file not found: {file_path}")
     table_name = file_path.stem
-    dataset_size = seed_table(file_path, table_name)
     connection = arrow_odbc.connect(connection_string=connection_string)
 
     version = "unknown"
@@ -103,10 +95,38 @@ def main():
             "run_type": os.getenv("BENCHMARK_RUN_TYPE", "local"),
             "run_metadata": {"git_sha": common_helpers.get_git_sha()},
             "db_config": None,
-            "dataset_size": dataset_size,
         },
         "measurements": [],
     }
+
+    dataset_size = None
+    if benchmark_mode == "query":
+        dataset_size = seed_table(file_path, table_name)
+    else:
+        for _ in range(iterations):
+            connection.execute(f"TRUNCATE TABLE `{table_name}`")
+            ingest_time = helpers.ingest_arrow_file(
+                connection, file_path, f"`{table_name}`"
+            )
+            # arrow-odbc has no affected-row count; retrieve it outside the timer.
+            ingest_rows = sum(
+                batch.column(0)[0].as_py()
+                for batch in connection.read_arrow_batches(
+                    f"SELECT count(*) FROM `{table_name}`"
+                )
+            )
+            if dataset_size is None:
+                dataset_size = ingest_rows
+            results_json["measurements"].append(
+                {
+                    "measurement_name": "ingest",
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "values": [
+                        {"value": ingest_time, "unit": "seconds"},
+                        {"value": ingest_rows, "unit": "rows"},
+                    ],
+                }
+            )
 
     if benchmark_mode in ("all", "query"):
         for _ in range(iterations):
@@ -124,6 +144,7 @@ def main():
                 }
             )
 
+    results_json["benchmark_run"]["dataset_size"] = dataset_size
     print(json.dumps(results_json))
 
 

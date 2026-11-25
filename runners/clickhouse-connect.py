@@ -20,10 +20,45 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import clickhouse_connect
+import pyarrow as pa
 import pyarrow.ipc as ipc
 
 sys.path.append(str(Path(__file__).parent / "../helpers"))
 import common_helpers
+
+
+class _Chunks:
+    def __init__(self):
+        self.parts = []
+
+    def write(self, data):
+        self.parts.append(bytes(data))
+        return len(data)
+
+    def flush(self):
+        pass
+
+    @property
+    def closed(self):
+        return False
+
+    def take(self):
+        data, self.parts = b"".join(self.parts), []
+        return data
+
+
+def _arrow_stream(reader):
+    sink = _Chunks()
+    options = ipc.IpcWriteOptions(compression="lz4")
+    with ipc.new_stream(
+        pa.PythonFile(sink, mode="w"), reader.schema, options=options
+    ) as writer:
+        for batch in reader:
+            writer.write_batch(batch)
+            yield sink.take()
+    tail = sink.take()
+    if tail:
+        yield tail
 
 
 def ingest_arrow_file(client, file_path, table_name):
@@ -33,11 +68,12 @@ def ingest_arrow_file(client, file_path, table_name):
         reader = ipc.open_stream(file)
 
         start_time = time.monotonic()
-        table = reader.read_all()
-        client.insert_arrow(table_name, table)
+        result = client.raw_insert(
+            table_name, reader.schema.names, _arrow_stream(reader), fmt="ArrowStream"
+        )
         ingest_time = time.monotonic() - start_time
 
-    return ingest_time, table.num_rows
+    return ingest_time, result.written_rows
 
 
 def query_all_rows(client, table_name):

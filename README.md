@@ -40,7 +40,13 @@ results as JSON on stdout; no result service or credentials are required.
 To measure both ingestion and queries for clients that support ingestion:
 
 ```sh
-pytest -s -m "not odbc" --scale 1 --iterations 3 --mode all
+pytest -s -k "not pyodbc and not turbodbc" --scale 1 --iterations 3 --mode all
+```
+
+To run arrow-odbc ingestion only:
+
+```sh
+pytest -s -k arrowodbc --scale 1 --iterations 3 --mode ingest
 ```
 
 Select an individual client with `-k`, for example `-k turbodbc`, or select a
@@ -58,10 +64,21 @@ Dataset generation, table creation, truncation, and version discovery happen
 outside the timed operations. Each result includes the client and server
 versions, dataset size, elapsed seconds, and processed row count.
 
-The three ODBC clients currently support query benchmarks only. Their runners
-load the table through `clickhouse-connect` before query timing. Pytest skips
-these clients with `--mode all` or `--mode ingest`; the runner comments describe
-the driver failures that led to this restriction.
+The `clickhouse-connect` runner streams record batches through `raw_insert`
+using the `ArrowStream` format with LZ4 IPC compression. Reading, serialization,
+and insertion are timed; the reported row count comes from the insert response.
+
+With ClickHouse ODBC 1.6.0, arrow-odbc supports ingestion and query benchmarks.
+Ingestion streams Arrow batches through parameter arrays and reads the
+server row count outside the timed operation. Query-only mode loads the table
+through `clickhouse-connect` once before query timing, without recording an
+ingest result. This avoids repeating arrow-odbc's slow parameter-array ingestion
+when measuring query performance.
+
+The pyodbc and turbodbc clients currently support query benchmarks only. Their
+runners load the table through `clickhouse-connect` before query timing. Pytest
+skips these clients with `--mode all` or `--mode ingest`; the runner comments
+describe the driver failures that led to this restriction.
 
 ## Layout
 
