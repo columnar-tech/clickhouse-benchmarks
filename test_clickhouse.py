@@ -120,7 +120,7 @@ def test_clickhouse_turbodbc(
 @pytest.mark.clickhouse
 @pytest.mark.odbc
 def test_clickhouse_arrowodbc(
-    clickhouse_services, compose_command, clickhouse_odbc_query_mode, record_result
+    clickhouse_services, compose_command, record_result
 ):
     result = subprocess.run(
         [

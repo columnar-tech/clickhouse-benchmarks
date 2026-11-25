@@ -14,6 +14,20 @@
 
 import time
 
+import pyarrow.ipc as ipc
+
+
+def ingest_arrow_file(conn, file_path, table_name, chunk_size=100000):
+    """Stream an Arrow IPC file into a table and return elapsed seconds."""
+    with open(file_path, "rb") as file:
+        reader = ipc.open_stream(file)
+
+        start_time = time.monotonic()
+        conn.insert_into_table(reader=reader, table=table_name, chunk_size=chunk_size)
+        ingest_time = time.monotonic() - start_time
+
+    return ingest_time
+
 
 def query_all_rows(conn, table_name, quote_char='"'):
     """Query all rows from table and return duration and row count
