@@ -68,6 +68,11 @@ The `clickhouse-connect` runner streams record batches through `raw_insert`
 using the `ArrowStream` format with LZ4 IPC compression. Reading, serialization,
 and insertion are timed; the reported row count comes from the insert response.
 
+Both ADBC runners request LZ4 HTTP response compression at level 0 instead of the
+server's default level 3. This matches the fast LZ4 level ClickHouse uses for
+Arrow IPC query buffers requested by `clickhouse-connect`. In both cases, the
+server compresses the results and the client decompresses them.
+
 With ClickHouse ODBC 1.6.0, arrow-odbc supports ingestion and query benchmarks.
 Ingestion streams Arrow batches through parameter arrays and reads the
 server row count outside the timed operation. Query-only mode loads the table

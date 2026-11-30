@@ -126,18 +126,22 @@ public final class ClickHouseAdbc {
     }
 
     private static String withLz4Compression(String value) {
-        // Match the Python ADBC connection's native response compression setting.
+        // Match the Python ADBC connection's HTTP response compression settings.
         URI uri = URI.create(value);
         List<String> parameters = new ArrayList<>();
         if (uri.getRawQuery() != null) {
             for (String parameter : uri.getRawQuery().split("&")) {
                 String key = URLDecoder.decode(parameter.split("=", 2)[0], StandardCharsets.UTF_8);
-                if (!key.equals("network_compression_method")) {
+                if (!key.equals("network_compression_method")
+                        && !key.equals("enable_http_compression")
+                        && !key.equals("http_zlib_compression_level")) {
                     parameters.add(parameter);
                 }
             }
         }
         parameters.add("network_compression_method=LZ4");
+        parameters.add("enable_http_compression=1");
+        parameters.add("http_zlib_compression_level=0");
         return value.split("[?#]", 2)[0] + "?" + String.join("&", parameters)
                 + (uri.getRawFragment() == null ? "" : "#" + uri.getRawFragment());
     }

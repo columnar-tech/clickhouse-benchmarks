@@ -52,10 +52,12 @@ def main():
     if not uri:
         raise RuntimeError("CLICKHOUSE_URI environment variable must be set")
 
-    # This driver currently requires LZ4 for native compressed HTTP responses.
+    # Match clickhouse-connect's fast LZ4 level for query responses.
     uri_parts = urlsplit(uri)
     uri_parameters = dict(parse_qsl(uri_parts.query, keep_blank_values=True))
     uri_parameters["network_compression_method"] = "LZ4"
+    uri_parameters["enable_http_compression"] = "1"
+    uri_parameters["http_zlib_compression_level"] = "0"
     uri = urlunsplit(uri_parts._replace(query=urlencode(uri_parameters)))
 
     scale_factor = os.getenv("BENCHMARK_SCALE_FACTOR")
